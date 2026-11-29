@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lisa's Puppypark</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: schattig, zacht, vrolijk, voor kinderen
+   IDEA: een grote zonnige wei vol bloemetjes waar puppies spelen
+   PICTURE: het 3D-spel zelf, groot bovenaan
+   COLOUR and TYPE: zacht grasgroen, bubblegum-roze accent, Baloo 2
+   LAYOUT: titel, speelveld, knoppen, namenlijst */
+:root{color-scheme:light dark;--bg:light-dark(#eaf8df,#15301b);--ink:light-dark(#1f3b1f,#eaf7e2);--pink:#ff7eb6;--green:#3fae4a;--card:light-dark(#ffffff,#21402a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Baloo 2",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:14px max(3vw,12px) 28px}
+h1{font-size:clamp(30px,6vw,46px);line-height:1.05;margin:4px 0 10px;text-wrap:balance}
+h1 span{color:var(--pink)}
+h2{font-size:22px;margin:0 0 6px}
+.hud{display:flex;flex-wrap:wrap;gap:8px 18px;font-weight:700;margin-bottom:8px}
+.hud b{color:var(--pink)}
+.fig{position:relative;aspect-ratio:16/10;min-height:320px;border-radius:24px;overflow:hidden;box-shadow:0 6px 0 #2c7a34,0 10px 24px #0003;touch-action:none;background:#bfe9ff}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.msg{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#fffffff0;color:#1f3b1f;padding:4px 18px;border-radius:99px;font-weight:700;font-size:16px;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}
+.msg.on{opacity:1}
+.dlg{position:absolute;inset:0;display:none;place-items:center;background:#0003}
+.dlg.on{display:grid}
+.dlg form{background:#fff;color:#1f3b1f;border-radius:22px;padding:18px 22px;width:min(340px,90%);box-shadow:0 8px 0 #d4508e;text-align:center}
+.dlg p{margin:0 0 8px;font-weight:700;font-size:19px}
+input{font:inherit;font-size:18px;width:100%;padding:8px 12px;border:3px solid #ffb3d1;border-radius:12px;background:#fff;color:#1f3b1f}
+input:focus{outline:none;border-color:var(--pink)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+button{font:inherit;font-weight:800;font-size:18px;min-height:48px;padding:6px 20px;border:0;border-radius:16px;cursor:pointer;color:#fff;background:var(--green);box-shadow:0 4px 0 #2c7a34}
+button.pink{background:var(--pink);box-shadow:0 4px 0 #d4508e}
+button.yel{background:#f2a531;box-shadow:0 4px 0 #c27a12}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #0004}
+button:focus-visible{outline:4px solid var(--ink);outline-offset:2px}
+.dlg button{margin-top:12px;width:100%}
+.box{margin-top:14px;font-size:16px;background:var(--card);padding:12px 16px;border-radius:16px}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.names label{display:flex;align-items:center;gap:6px;font-weight:700}
+.names .dot{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid #0002}
+.empty{opacity:.75}
+.err{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:20px;color:#1f3b1f;font-weight:700}
+@media (prefers-reduced-motion:reduce){.msg{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Lisa's <span>Puppypark</span></h1>
+  <div class="hud">
+    <div>Jouw puppies: <b id="nCaught">0</b></div>
+    <div>Nog los in de wei: <b id="nWild">0</b></div>
+  </div>
+  <div class="fig" id="fig">
+    <div class="msg" id="msg"></div>
+    <div class="dlg" id="dlg"><form id="nameForm"><p id="dlgTxt">Je hebt een puppy gevangen! Hoe heet hij?</p><input id="nameIn" maxlength="14" autocomplete="off"><button class="pink" type="submit">Klaar!</button></form></div>
+    <div class="err" id="err">Het spel kon niet laden. Probeer de pagina opnieuw te openen.</div>
+  </div>
+  <div class="btns">
+    <button class="pink" id="throwBtn">Gooi de bal</button>
+    <button id="feedBtn">Geef eten</button>
+    <button class="pink" id="petBtn">Aaien</button>
+    <button class="yel" id="courseBtn">Parcours!</button>
+  </div>
+  <div class="box"><h2>Jouw puppies</h2><div class="names" id="names"><span class="empty">Nog geen puppies. Ga ze zoeken in de wei!</span></div></div>
+  <div class="box">Lopen: pijltjes of WASD, of klik/tik in de wei. Loop tegen een puppy aan om hem te vangen en geef hem een naam. <b>Gooi de bal</b> (spatie): alle puppies rennen erachteraan. <b>Geef eten</b>: elke puppy eet zijn eigen bakje leeg. <b>Aaien</b> (E): aai de puppy die het dichtst bij je staat. <b>Parcours!</b>: loop naar de vlaggetjes, dan doen je puppies het parcours. Andere mensen in de wei aaien je puppies ook!</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const fig=document.getElementById('fig');
+if(!window.THREE){document.getElementById('err').style.display='grid'}else{
+const T=THREE,rnd=(a,b)=>a+Math.random()*(b-a),V=(x,y,z)=>new T.Vector3(x,y,z);
+const EDGE=88;
+const renderer=new T.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+fig.prepend(renderer.domElement);
+const scene=new T.Scene();scene.background=new T.Color('#bfe9ff');scene.fog=new T.Fog('#d6f1ff',45,120);
+const cam=new T.PerspectiveCamera(45,1.6,0.1,300);
+const resize=()=>{const r=fig.getBoundingClientRect();renderer.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix()};
+const ro=new ResizeObserver(resize);ro.observe(fig);
+scene.add(new T.HemisphereLight('#ffffff','#7cc46a',0.6));
+const sun=new T.DirectionalLight('#fff4e0',0.85);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,near:1,far:80});scene.add(sun,sun.target);
+const matCache={};const M=c=>matCache[c]||(matCache[c]=new T.MeshLambertMaterial({color:c}));
+const mesh=(g,m,p,parent,shadow=true)=>{const o=new T.Mesh(g,m);if(p)o.position.set(...p);o.castShadow=shadow;o.receiveShadow=true;(parent||scene).add(o);return o};
+const SPH=new T.SphereGeometry(1,20,14);
+
+// --- botsen: bomen (rondjes) en huisjes (blokken) ---
+const solids=[];
+function collide(o,rad){const p=o.position;solids.forEach(s=>{
+  if(s.r){const dx=p.x-s.x,dz=p.z-s.z,d=Math.hypot(dx,dz),m=s.r+rad;if(d<m&&d>0){p.x=s.x+dx/d*m;p.z=s.z+dz/d*m}}
+  else{const dx=p.x-s.x,dz=p.z-s.z,ox=s.hw+rad-Math.abs(dx),oz=s.hd+rad-Math.abs(dz);if(ox>0&&oz>0){if(ox<oz)p.x+=Math.sign(dx||1)*ox;else p.z+=Math.sign(dz||1)*oz}}})}
+
+// --- plekken ---
+const HOME=V(0,0,-6),PX=20,PZ=-16;
+const free=(x,z)=>Math.hypot(x,z+4)>18&&!(x>PX-6&&x<PX+32&&z>PZ-6&&z<PZ+6);
+
+// --- de wei ---
+const gg=new T.PlaneGeometry(400,400,100,100);gg.rotateX(-Math.PI/2);
+const col=[],c=new T.Color();const pos=gg.attributes.position;
+for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),inside=Math.abs(x)<EDGE&&Math.abs(z)<EDGE;
+  c.setHSL(0.28+rnd(-.02,.02),0.42,inside?rnd(.44,.49):rnd(.38,.42));col.push(c.r,c.g,c.b)}
+gg.setAttribute('color',new T.Float32BufferAttribute(col,3));
+const ground=mesh(gg,new T.MeshLambertMaterial({vertexColors:true}),null,null,false);
+const path=new T.Mesh(new T.RingGeometry(38,41,64),M('#f3e2b8'));path.rotation.x=-Math.PI/2;path.position.y=.02;path.receiveShadow=true;scene.add(path);
+const wood=M('#d9a066'),pg=new T.CylinderGeometry(.18,.22,1.6,8);
+for(let s=-EDGE;s<=EDGE;s+=6)[[s,-EDGE],[s,EDGE],[-EDGE,s],[EDGE,s]].forEach(([x,z])=>mesh(pg,wood,[x,.8,z]));
+[[0,-EDGE,EDGE*2,0],[0,EDGE,EDGE*2,0],[-EDGE,0,EDGE*2,1],[EDGE,0,EDGE*2,1]].forEach(([x,z,l,r])=>[.6,1.2].forEach(y=>{const b=mesh(new T.BoxGeometry(l,.15,.12),wood,[x,y,z]);if(r)b.rotation.y=Math.PI/2}));
+const leafs=['#5cc46a','#7fd36f','#4fb45f'].map(M),trunk=M('#a5703f');
+for(let i=0;i<46;i++){const x=rnd(-EDGE+5,EDGE-5),z=rnd(-EDGE+5,EDGE-5);if(!free(x,z))continue;const s=rnd(.8,1.4);
+  const g=new T.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);solids.push({x,z,r:.6*s});
+  mesh(new T.CylinderGeometry(.35,.5,2.4,8),trunk,[0,1.2,0],g);
+  [[0,3.4,0,1.8],[-1,2.9,.4,1.2],[1,3,-.3,1.3],[0,4.5,0,1.2]].forEach(([a,b,cc,r],k)=>{mesh(SPH,leafs[k%3],[a,b,cc],g).scale.setScalar(r)})}
+for(let i=0;i<40;i++){const x=rnd(-EDGE+3,EDGE-3),z=rnd(-EDGE+3,EDGE-3);if(!free(x,z))continue;const o=mesh(SPH,leafs[i%3],[x,.5,z]);o.scale.set(rnd(1,1.6),rnd(.7,1),rnd(1,1.6))}
+const FN=900,petalCols=['#ff9ccc','#ffffff','#ffe066','#c8a2ff','#ff7eb6','#ffb3a7'];
+const petals=new T.InstancedMesh(SPH,new T.MeshLambertMaterial(),FN*5),hearts=new T.InstancedMesh(SPH,M('#ffd23f'),FN),stems=new T.InstancedMesh(new T.CylinderGeometry(.03,.03,1,5),M('#3f9a45'),FN);
+const dm=new T.Object3D();
+for(let i=0;i<FN;i++){const x=rnd(-EDGE+1,EDGE-1),z=rnd(-EDGE+1,EDGE-1),h=rnd(.45,.8),pc=new T.Color(petalCols[i%petalCols.length]),s=rnd(1.4,2.1);
+  dm.position.set(x,h/2,z);dm.scale.set(1,h,1);dm.updateMatrix();stems.setMatrixAt(i,dm.matrix);
+  dm.position.set(x,h,z);dm.scale.setScalar(.07*s);dm.updateMatrix();hearts.setMatrixAt(i,dm.matrix);
+  for(let k=0;k<5;k++){const a=k/5*Math.PI*2;dm.position.set(x+Math.cos(a)*.12*s,h,z+Math.sin(a)*.12*s);dm.scale.set(.09*s,.03*s,.09*s);dm.updateMatrix();petals.setMatrixAt(i*5+k,dm.matrix);petals.setColorAt(i*5+k,pc)}}
+scene.add(petals,hearts,stems);
+
+// --- hondenhuisje met mandjes en bakjes ---
+const rug=new T.Mesh(new T.CircleGeometry(9,40),M('#ffa6cf'));rug.rotation.x=-Math.PI/2;rug.position.set(HOME.x,.03,HOME.z);rug.receiveShadow=true;scene.add(rug);
+const hut=new T.Group();hut.position.set(HOME.x,0,HOME.z-6);scene.add(hut);solids.push({x:HOME.x,z:HOME.z-6,hw:2.1,hd:1.6});
+mesh(new T.BoxGeometry(4,2.6,3),M('#ffb3d1'),[0,1.3,0],hut);
+mesh(new T.ConeGeometry(3.4,1.8,4),M('#3fae4a'),[0,3.5,0],hut).rotation.y=Math.PI/4;
+mesh(new T.CylinderGeometry(.8,.8,.1,20),M('#7a3d58'),[0,.9,1.52],hut).rotation.x=Math.PI/2;
+function makeSlot(i){const x=HOME.x-7+i*2,g=new T.Group();g.position.set(x,0,HOME.z-1.5);scene.add(g);
+  mesh(new T.TorusGeometry(.75,.28,10,20),M('#c98b4e'),[0,.3,0],g).rotation.x=Math.PI/2;
+  mesh(new T.CylinderGeometry(.75,.75,.15,20),M(['#9ee6a6','#ffc2dc','#c8e6ff','#fff2a8'][i%4]),[0,.12,0],g);
+  const bowl=new T.Group();bowl.position.set(x,0,HOME.z+2.2);scene.add(bowl);
+  mesh(new T.CylinderGeometry(.5,.38,.3,16),M('#ff7eb6'),[0,.15,0],bowl);
+  const food=mesh(new T.CylinderGeometry(.4,.4,.12,14),M('#8a5526'),[0,.28,0],bowl);food.visible=false;
+  return{bed:V(x,0,HOME.z-1.5),bowl:V(x,0,HOME.z+2.2),food,full:0}}
+
+// --- parcours ---
+const HURD=[PX+2,PX+5,PX+24],POLES=[PX+8,PX+9.5,PX+11,PX+12.5,PX+14],TUN=PX+19;
+const course=new T.Group();scene.add(course);
+const sand=new T.Mesh(new T.PlaneGeometry(34,7),M('#f6e7c1'));sand.rotation.x=-Math.PI/2;sand.position.set(PX+12.5,.025,PZ);sand.receiveShadow=true;course.add(sand);
+HURD.forEach(x=>{[-1,1].forEach(s=>mesh(new T.CylinderGeometry(.08,.08,1.1,8),M('#ffffff'),[x,.55,PZ+s*1.1],course));
+  const bar=mesh(new T.CylinderGeometry(.07,.07,2.2,8),M('#ff7eb6'),[x,.75,PZ],course);bar.rotation.x=Math.PI/2});
+POLES.forEach((x,i)=>mesh(new T.CylinderGeometry(.07,.07,1.6,8),M(i%2?'#ff7eb6':'#3fae4a'),[x,.8,PZ],course));
+const tun=mesh(new T.CylinderGeometry(1.1,1.1,4,20,1,true),new T.MeshLambertMaterial({color:'#6fc4ff',side:T.DoubleSide}),[TUN,1,PZ],course);tun.rotation.z=Math.PI/2;
+[-2,2].forEach(dx=>{const r=mesh(new T.TorusGeometry(1.1,.1,8,24),M('#ffffff'),[TUN+dx,1,PZ],course);r.rotation.y=Math.PI/2});
+solids.push({x:TUN,z:PZ,hw:2,hd:1.2});
+[[PX-2,'#3fae4a'],[PX+27,'#ff7eb6']].forEach(([x,cl])=>{[-1,1].forEach(s=>{mesh(new T.CylinderGeometry(.06,.06,2.4,8),M('#ffffff'),[x,1.2,PZ+s*1.8],course);
+  const f=mesh(new T.ConeGeometry(.4,.9,3),M(cl),[x+.4,2.1,PZ+s*1.8],course);f.rotation.z=-Math.PI/2})});
+function textSprite(t,w,h,sc){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d');x.fillStyle='#ffffffee';x.beginPath();x.roundRect?x.roundRect(0,0,w,h,h/2):x.rect(0,0,w,h);x.fill();
+  x.font='800 '+(h*.6)+'px "Baloo 2",sans-serif';x.fillStyle='#d4508e';x.textAlign='center';x.textBaseline='middle';x.fillText(t,w/2,h/2+2);const sp=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(cv)}));sp.scale.set(sc*w/h,sc,1);return sp}
+const sign=textSprite('Parcours',256,64,1.2);sign.position.set(PX-2,3.3,PZ);course.add(sign);
+const WAY=[[PX-2,0],[PX+2,0],[PX+5,0],[PX+7.25,.8],[PX+8.75,-.8],[PX+10.25,.8],[PX+11.75,-.8],[PX+13.25,.8],[PX+14.75,-.8],[PX+16,0],[PX+22,0],[PX+24,0],[PX+27,0]];
+
+// --- mensen (Lisa en wandelaars) ---
+function makePerson(o){const skin=M(o.skin||'#f7cfae'),hair=M(o.hair),g=new T.Group();scene.add(g);g.scale.setScalar(o.size||1);
+  const legs=[-.2,.2].map(x=>{const l=new T.Group();l.position.set(x,1,0);g.add(l);mesh(new T.CylinderGeometry(.12,.12,.8,10),o.longPants?M(o.pants):skin,[0,-.45,0],l);
+    mesh(SPH,M('#ffffff'),[0,-.9,.08],l).scale.set(.17,.12,.26);mesh(SPH,M(o.shoe||'#ff7eb6'),[0,-.86,.1],l).scale.set(.175,.04,.2);return l});
+  mesh(new T.CylinderGeometry(.38,.42,.35,14),M(o.pants),[0,1.05,0],g);
+  mesh(new T.CylinderGeometry(.32,.4,.75,14),M(o.shirt),[0,1.55,0],g);
+  const arms=[-.48,.48].map(x=>{const a=new T.Group();a.position.set(x,1.85,0);g.add(a);mesh(new T.CylinderGeometry(.1,.1,.65,8),skin,[0,-.35,0],a);return a});
+  const head=new T.Group();head.position.y=2.45;g.add(head);
+  mesh(SPH,skin,[0,0,0],head).scale.setScalar(.48);
+  mesh(SPH,hair,[0,.14,-.1],head).scale.set(.52,.47,.5);
+  mesh(SPH,hair,[0,.3,.22],head).scale.set(.4,.16,.24);
+  if(o.long){mesh(SPH,hair,[0,-.25,-.22],head).scale.set(.5,.52,.32);[-1,1].forEach(s=>mesh(SPH,hair,[s*.42,-.3,-.05],head).scale.set(.13,.42,.25))}
+  if(o.pony){mesh(SPH,hair,[0,.05,-.55],head).scale.set(.16,.3,.16)}
+  if(o.braid){for(let i=0;i<6;i++)mesh(SPH,M('#e2b94f'),[-.4+(i%2?.03:-.03),.08-i*.13,.22],head).scale.set(.065,.075,.065);mesh(SPH,M('#ff7eb6'),[-.4,-.72,.22],head).scale.setScalar(.06)}
+  [-1,1].forEach(s=>{mesh(SPH,M('#2a2a2a'),[s*.17,-.02,.43],head,false).scale.set(.065,.085,.05);mesh(SPH,M('#ffffff'),[s*.17+.02,.02,.47],head,false).scale.setScalar(.022);
+    mesh(SPH,M('#ffa5c0'),[s*.29,-.15,.37],head,false).scale.set(.075,.045,.03)});
+  mesh(SPH,M('#f2b896'),[0,-.1,.48],head,false).scale.set(.045,.035,.03);
+  const sm=mesh(new T.TorusGeometry(.08,.018,6,14,Math.PI),M('#c2566a'),[0,-.2,.45],head,false);sm.rotation.z=Math.PI;
+  return{g,legs,arms,head,step:0,face:0}}
+function animPerson(P,moving,pet){if(moving)P.step+=.25;else P.step*=.85;const s=Math.sin(P.step);
+  P.legs[0].rotation.x=s*.6;P.legs[1].rotation.x=-s*.6;P.arms[0].rotation.x=-s*.5;P.arms[1].rotation.x=pet>0?-1.1+Math.sin(pet*.3)*.25:s*.5;
+  P.g.position.y=Math.abs(Math.cos(P.step))*.06;P.head.rotation.x=pet>0?.35:0;P.g.rotation.y=P.face}
+const lisa=makePerson({hair:'#f3d77e',long:true,braid:true,shirt:'#4cc25a',pants:'#2f7d3a'});lisa.g.position.set(0,0,8);
+const L={tx:null,tz:null,pet:0};
+const walkers=[
+  {hair:'#5a3b27',shirt:'#6fa8ff',pants:'#38507a',longPants:true,size:1.15,shoe:'#38507a'},
+  {hair:'#8a4b2a',long:true,shirt:'#b98aff',pants:'#5b3f8f',size:1.1,skin:'#e8b48f'},
+  {hair:'#d9572b',pony:true,shirt:'#ffb347',pants:'#3f7fbf',size:.95,skin:'#c98d6a'}
+].map((o,i)=>{const P=makePerson(o);P.g.position.set([-30,25,-20][i],0,[20,30,-40][i]);P.state='walk';P.tx=0;P.tz=0;P.cool=rnd(200,500);P.pet=0;P.target=null;return P});
+
+// --- hartjes ---
+const hcv=document.createElement('canvas');hcv.width=hcv.height=64;{const x=hcv.getContext('2d');x.fillStyle='#ff5fa2';x.beginPath();x.moveTo(32,56);x.bezierCurveTo(4,36,4,8,22,8);x.bezierCurveTo(30,8,32,16,32,18);x.bezierCurveTo(32,16,34,8,42,8);x.bezierCurveTo(60,8,60,36,32,56);x.fill()}
+const heartMat=new T.SpriteMaterial({map:new T.CanvasTexture(hcv),transparent:true,depthWrite:false});const floating=[];
+function heart(p){const s=new T.Sprite(heartMat.clone());s.position.set(p.x+rnd(-.5,.5),p.y+1.8,p.z+rnd(-.5,.5));s.scale.setScalar(.5);scene.add(s);floating.push({s,life:60})}
+
+// --- puppies ---
+const furs=[['#e8b27a','#a8683a'],['#fff3dc','#e3c08a'],['#ffffff','#4a4a4a'],['#8d6248','#5a3b27'],['#f6d39a','#ffffff'],['#d9d9d9','#8f8f8f']];
+const names=['Pluis','Koekje','Bobbie','Snoesje','Toffee','Moppie','Fleur','Bolletje'];
+function label(){const cv=document.createElement('canvas');cv.width=160;cv.height=48;const tex=new T.CanvasTexture(cv);const sp=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false,transparent:true}));sp.scale.set(3,.9,1);sp.renderOrder=5;return{cv,tex,sp}}
+function makePuppy(i){const [f1,f2]=furs[i%furs.length],a=M(f1),b=M(f2),g=new T.Group();scene.add(g);
+  const bodyG=new T.Group();g.add(bodyG);
+  mesh(SPH,a,[0,.75,0],bodyG).scale.set(.55,.5,.75);
+  mesh(SPH,b,[.2,.95,-.1],bodyG).scale.set(.32,.25,.35);
+  const legsP=[[-.28,.4],[.28,.4],[-.28,-.4],[.28,-.4]].map(([x,z])=>{const l=new T.Group();l.position.set(x,.55,z);bodyG.add(l);mesh(SPH,a,[0,-.25,0],l).scale.set(.15,.28,.15);return l});
+  const tail=new T.Group();tail.position.set(0,.95,-.7);bodyG.add(tail);mesh(SPH,a,[0,.25,-.1],tail).scale.set(.1,.3,.1);
+  const hd=new T.Group();hd.position.set(0,1.25,.65);bodyG.add(hd);
+  mesh(SPH,a,[0,0,0],hd).scale.setScalar(.48);
+  mesh(SPH,a,[0,-.1,.38],hd).scale.set(.24,.18,.2);
+  mesh(SPH,M('#2a2222'),[0,-.02,.57],hd,false).scale.set(.09,.07,.06);
+  const eyes=[-1,1].map(s=>{const e=mesh(SPH,M('#2a2222'),[s*.18,.1,.4],hd,false);e.scale.set(.075,.09,.05);mesh(SPH,M('#ffffff'),[s*.18+.025,.14,.44],hd,false).scale.setScalar(.025);return e});
+  [-1,1].forEach(s=>mesh(SPH,M('#ffb0c8'),[s*.3,-.08,.33],hd,false).scale.set(.07,.04,.03));
+  [-1,1].forEach(s=>{const e=mesh(SPH,b,[s*.42,0,-.02],hd);e.scale.set(.14,.36,.22);e.rotation.z=s*.35});
+  const collar=mesh(new T.TorusGeometry(.33,.06,8,18),M('#ff7eb6'),[0,-.32,.05],hd);collar.rotation.x=Math.PI/2;collar.visible=false;
+  const zz=label();g.add(zz.sp);
+  let x0,z0;do{x0=rnd(-EDGE+8,EDGE-8);z0=rnd(-EDGE+8,EDGE-8)}while(!free(x0,z0));g.position.set(x0,0,z0);
+  return{g,bodyG,hd,legsP,tail,eyes,collar,zz,fur:f1,name:names[i],own:false,state:'wild',slot:0,joy:100,energy:rnd(60,100),t:rnd(0,9),vx:0,vz:0,wait:0,face:0,timer:0,lastLbl:'',pet:0,petCool:0,wi:0,delay:0}}
+const puppies=names.map((_,i)=>makePuppy(i));
+const own=()=>puppies.filter(p=>p.own);
+
+function drawLabel(p){const key=p.name+p.state+Math.round(p.joy/5);if(key===p.lastLbl)return;p.lastLbl=key;
+  const x=p.zz.cv.getContext('2d');x.clearRect(0,0,160,48);x.textAlign='center';
+  if(p.state==='sleep'){x.font='800 30px "Baloo 2",sans-serif';x.fillStyle='#6b7fd6';x.fillText('Zzz',80,36)}
+  else{x.font='700 17px "Baloo 2",sans-serif';x.fillStyle='#1f3b1f';x.fillText(p.joy<25?p.name+' heeft honger!':p.name,80,18);
+    x.fillStyle='#ffffffcc';x.beginPath();x.roundRect?x.roundRect(30,26,100,14,7):x.rect(30,26,100,14);x.fill();
+    x.fillStyle=p.joy>50?'#ff7eb6':p.joy>25?'#ffb347':'#e85a5a';x.beginPath();const w=Math.max(8,96*p.joy/100);x.roundRect?x.roundRect(32,28,w,10,5):x.rect(32,28,w,10);x.fill()}
+  p.zz.tex.needsUpdate=true}
+
+// --- namen ---
+const namesEl=document.getElementById('names'),dlg=document.getElementById('dlg'),nameIn=document.getElementById('nameIn');let naming=null;
+function renderNames(){const o=own();namesEl.innerHTML='';if(!o.length){namesEl.innerHTML='<span class="empty">Nog geen puppies. Ga ze zoeken in de wei!</span>';return}
+  o.forEach(p=>{const l=document.createElement('label'),d=document.createElement('span'),inp=document.createElement('input');d.className='dot';d.style.background=p.fur;inp.value=p.name;inp.maxLength=14;inp.setAttribute('aria-label','Naam van puppy');
+    inp.oninput=()=>{p.name=inp.value.trim()||'Puppy'};l.append(d,inp);namesEl.append(l)})}
+const nameQ=[];function askName(p){if(naming){nameQ.push(p);return}naming=p;nameIn.value=p.name;dlg.classList.add('on');setTimeout(()=>{nameIn.focus();nameIn.select()},50)}
+document.getElementById('nameForm').onsubmit=e=>{e.preventDefault();if(naming){naming.name=nameIn.value.trim()||naming.name;say('Hoi '+naming.name+'!')}naming=null;dlg.classList.remove('on');renderNames();if(nameQ.length)askName(nameQ.shift())};
+
+// --- bal ---
+const ball=mesh(SPH,M('#ff7eb6'),[0,-5,0]);ball.scale.setScalar(.3);
+const B={state:'hand',sx:0,sz:0,tx:0,tz:0,t:0,carrier:null};
+const clampE=v=>Math.max(-EDGE+2,Math.min(EDGE-2,v));
+
+// --- berichten en knoppen ---
+const msgEl=document.getElementById('msg');let msgT=0;
+function say(t){msgEl.textContent=t;msgEl.classList.add('on');msgT=160}
+function hud(){document.getElementById('nCaught').textContent=own().length;document.getElementById('nWild').textContent=puppies.length-own().length}
+hud();say('Zoek de puppies in de grote wei!');
+const keys={};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k===' ')throwBall();if(k==='e')pet()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const ray=new T.Raycaster(),mv=new T.Vector2();
+renderer.domElement.addEventListener('pointerdown',e=>{const r=renderer.domElement.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mv,cam);const h=ray.intersectObject(ground)[0];if(h){L.tx=h.point.x;L.tz=h.point.z}});
+document.getElementById('throwBtn').onclick=throwBall;
+document.getElementById('petBtn').onclick=pet;
+document.getElementById('feedBtn').onclick=()=>{const o=own();if(!o.length){say('Vang eerst een puppy!');return}
+  o.forEach(p=>{p.slotO.full=1;p.slotO.food.visible=true;p.slotO.food.scale.y=1;if(p.state==='follow'||p.state==='fetch')p.state='goeat'});say('Etenstijd! Iedereen naar zijn bakje!')};
+document.getElementById('courseBtn').onclick=()=>{const lp=lisa.g.position;
+  if(Math.hypot(lp.x-PX,lp.z-PZ)>14){say('Loop eerst naar het parcours bij de vlaggetjes!');return}
+  const o=own().filter(p=>p.state==='follow');if(!o.length){say(own().length?'Je puppies zijn even bezig':'Vang eerst een puppy!');return}
+  o.forEach((p,i)=>{p.state='course';p.wi=0;p.delay=i*70});say('Klaar voor de start... af!')};
+function throwBall(){if(B.state!=='hand'){say('De bal is al weg!');return}
+  const lp=lisa.g.position;B.sx=lp.x;B.sz=lp.z;B.tx=clampE(B.sx+Math.sin(lisa.face)*16);B.tz=clampE(B.sz+Math.cos(lisa.face)*16);B.t=0;B.state='fly';
+  let n=0;puppies.forEach(p=>{if(p.own&&p.state==='follow'&&p.pet<=0){p.state='fetch';n++}});
+  say(n?'Haal de bal!':'Er is nu geen puppy die de bal haalt. Loop er zelf heen!')}
+function pet(){const lp=lisa.g.position;let best=null,bd=3.2;puppies.forEach(p=>{const d=p.g.position.distanceTo(lp);if(d<bd&&['follow','wild','eat'].includes(p.state)){bd=d;best=p}});
+  if(!best){say('Loop eerst naar een puppy toe');return}
+  L.pet=90;best.pet=Math.max(best.pet,90);best.joy=Math.min(100,best.joy+15);say(best.own?best.name+' vindt aaien heerlijk!':'Wat een lieve puppy!');
+  lisa.face=Math.atan2(best.g.position.x-lp.x,best.g.position.z-lp.z)}
+
+// --- bewegen ---
+function step(o,tx,tz,sp){const dx=tx-o.position.x,dz=tz-o.position.z,d=Math.hypot(dx,dz);if(d<sp){o.position.x=tx;o.position.z=tz;return true}o.position.x+=dx/d*sp;o.position.z+=dz/d*sp;return false}
+function turn(ang,cur){let d=ang-cur;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;return cur+d*.2}
+
+function updateLisa(){const lp=lisa.g.position;let kx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),kz=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
+  const sp=.2,ox=lp.x,oz=lp.z;if(L.pet>0)L.pet--;
+  if(kx||kz){const d=Math.hypot(kx,kz);lp.x+=kx/d*sp;lp.z+=kz/d*sp;L.tx=null}
+  else if(L.tx!==null&&step(lisa.g,L.tx,L.tz,sp))L.tx=null;
+  lp.x=clampE(lp.x);lp.z=clampE(lp.z);collide(lisa.g,.5);
+  const dx=lp.x-ox,dz=lp.z-oz,moved=Math.hypot(dx,dz);if(moved>.02)lisa.face=turn(Math.atan2(dx,dz),lisa.face);else if(L.tx!==null&&!(kx||kz))L.tx=null;
+  animPerson(lisa,moved>.02,L.pet)}
+
+function updateWalker(P){const pp=P.g.position,ox=pp.x,oz=pp.z;if(P.cool>0)P.cool--;
+  if(P.state==='walk'){if(step(P.g,P.tx,P.tz,.07)||Math.random()<.002){P.tx=rnd(-EDGE+6,EDGE-6);P.tz=rnd(-EDGE+6,EDGE-6)}
+    if(P.cool<=0){const p=puppies.find(q=>q.petCool<=0&&['follow','wild'].includes(q.state)&&q.g.position.distanceTo(pp)<10);if(p){P.state='go';P.target=p}}}
+  else if(P.state==='go'){const p=P.target,ok=['follow','wild'].includes(p.state)||p.pet>0;
+    if(!ok){P.state='walk';P.cool=200}else if(p.g.position.distanceTo(pp)<1.7){P.state='pet';P.pet=150;p.pet=150;p.petCool=900;P.face=Math.atan2(p.g.position.x-pp.x,p.g.position.z-pp.z);if(p.own)say('Iemand aait '+p.name+'!')}
+    else step(P.g,p.g.position.x,p.g.position.z,.1)}
+  else if(P.state==='pet'){P.target.joy=Math.min(100,P.target.joy+.25);if(--P.pet<=0){P.state='walk';P.cool=rnd(600,1100);P.tx=rnd(-EDGE+6,EDGE-6);P.tz=rnd(-EDGE+6,EDGE-6)}}
+  collide(P.g,.5);const dx=pp.x-ox,dz=pp.z-oz,moved=Math.hypot(dx,dz)>.01;if(moved)P.face=turn(Math.atan2(dx,dz),P.face);
+  animPerson(P,moved,P.state==='pet'?P.pet:0)}
+
+function updateBall(){if(B.state==='hand'){ball.position.copy(lisa.g.localToWorld(V(.55,1.25,.15)));return}
+  if(B.state==='fly'){B.t+=.025;const k=Math.min(1,B.t);ball.position.set(B.sx+(B.tx-B.sx)*k,.3+Math.sin(k*Math.PI)*5+(1-k),B.sz+(B.tz-B.sz)*k);if(k>=1)B.state='ground';return}
+  if(B.state==='ground'){ball.position.y=.3;const lp=lisa.g.position;if(Math.hypot(lp.x-ball.position.x,lp.z-ball.position.z)<1.2){B.state='hand';say('Bal terug!')}}
+  if(B.state==='carried')ball.position.copy(B.carrier.hd.localToWorld(V(0,-.25,.6)))}
+
+function updatePuppy(p){p.t+=.016;if(p.petCool>0)p.petCool--;let tx=null,tz=null,sp=0;const pp=p.g.position,lp=lisa.g.position,dl=Math.hypot(pp.x-lp.x,pp.z-lp.z);pp.y=0;
+  if(p.pet>0){p.pet--;if(p.pet%20===0)heart(pp);p.joy=Math.min(100,p.joy+.1)}
+  else if(!p.own){if(--p.wait<=0){const a=rnd(0,Math.PI*2);p.vx=Math.cos(a)*.05;p.vz=Math.sin(a)*.05;p.wait=rnd(60,200);if(Math.random()<.35)p.vx=p.vz=0}
+    if(dl<6){p.vx+=(pp.x-lp.x)/dl*.012;p.vz+=(pp.z-lp.z)/dl*.012}
+    const s=Math.hypot(p.vx,p.vz);if(s>.15){p.vx*=.15/s;p.vz*=.15/s}
+    pp.x=clampE(pp.x+p.vx);pp.z=clampE(pp.z+p.vz);if(Math.abs(pp.x)>=EDGE-2.1)p.vx*=-1;if(Math.abs(pp.z)>=EDGE-2.1)p.vz*=-1;
+    sp=Math.hypot(p.vx,p.vz);if(sp>.005)p.face=turn(Math.atan2(p.vx,p.vz),p.face);
+    if(dl<1.8){p.own=true;p.state='follow';p.slot=own().length-1;p.slotO=makeSlot(p.slot);p.collar.visible=true;hud();renderNames();askName(p)}}
+  else{p.joy=Math.max(0,p.joy-.012);if(p.state!=='sleep')p.energy-=.02;
+    const S=p.slotO;
+    if(p.state==='follow'){
+      if(p.energy<=0){p.state='gosleep';say(p.name+' is moe en gaat slapen')}
+      else if(S.full>0)p.state='goeat';
+      else{const n=own().length,a=lisa.face+Math.PI+(p.slot-(n-1)/2)*.55,r=7+(p.slot%2)*1.5;
+        const fx=lp.x+Math.sin(a)*r,fz=lp.z+Math.cos(a)*r,df=Math.hypot(pp.x-fx,pp.z-fz);
+        if(df>2.5||p.walking){tx=fx;tz=fz;sp=df>10?.22:.12;p.walking=df>.6}}}
+    if(p.state==='fetch'){if(B.state==='hand'||B.state==='carried'){p.state='follow'}else{tx=ball.position.x;tz=ball.position.z;sp=.26;
+      if(B.state==='ground'&&Math.hypot(pp.x-tx,pp.z-tz)<1){B.state='carried';B.carrier=p;p.state='bring'}}}
+    if(p.state==='bring'){tx=lp.x;tz=lp.z;sp=.2;if(dl<2.2){B.state='hand';B.carrier=null;p.state='follow';p.joy=Math.min(100,p.joy+20);say('Goed zo, '+p.name+'! Wat een slimme puppy!')}}
+    if(p.state==='goeat'){tx=S.bowl.x;tz=S.bowl.z+1;sp=.2;if(Math.hypot(pp.x-tx,pp.z-tz)<.3){p.state='eat';p.face=Math.PI}}
+    if(p.state==='eat'){S.full-=.004;S.food.scale.y=Math.max(.05,S.full);S.food.position.y=.22+.06*S.full;p.joy=Math.min(100,p.joy+.5);
+      if(S.full<=0){S.food.visible=false;S.full=0;p.state='follow';say(p.name+' heeft zijn bakje leeg!')}}
+    if(p.state==='gosleep'){tx=S.bed.x;tz=S.bed.z;sp=.2;if(Math.hypot(pp.x-tx,pp.z-tz)<.3){p.state='sleep';p.timer=rnd(600,1000)}}
+    if(p.state==='sleep'){p.face=Math.PI*.5;if(--p.timer<=0){p.energy=rnd(70,110);p.state=S.full>0?'goeat':'follow'}}
+    if(p.state==='course'){if(p.delay>0){p.delay--;tx=PX-4;tz=PZ+(p.slot%4-1.5)*1.2;sp=.2}
+      else{const w=WAY[p.wi];tx=w[0];tz=PZ+w[1];sp=.17;if(Math.hypot(pp.x-tx,pp.z-tz)<.3){p.wi++;if(p.wi>=WAY.length){p.state='follow';p.joy=Math.min(100,p.joy+30);heart(pp);say(p.name+' heeft het parcours gehaald!')}}}}
+    if(tx!==null){const ox=pp.x,oz=pp.z;step(p.g,tx,tz,sp);const dx=pp.x-ox,dz=pp.z-oz;if(Math.hypot(dx,dz)>.005)p.face=turn(Math.atan2(dx,dz),p.face);else sp=0}
+    if(p.state==='course'&&p.delay<=0)HURD.forEach(h=>{const d=pp.x-h;if(Math.abs(d)<1.3&&Math.abs(pp.z-PZ)<1)pp.y=Math.max(pp.y,(1-(d/1.3)**2)*1.2)});
+    if(p.state==='follow'&&dl<4.5){pp.x+=(pp.x-lp.x)/dl*.08;pp.z+=(pp.z-lp.z)/dl*.08}
+    if(!['sleep','eat','course'].includes(p.state))puppies.forEach(q=>{if(q===p||!q.own)return;const dx=pp.x-q.g.position.x,dz=pp.z-q.g.position.z,d=Math.hypot(dx,dz);if(d<1.8&&d>0){pp.x+=dx/d*.04;pp.z+=dz/d*.04}})}
+  if(!['sleep','eat','course'].includes(p.state))collide(p.g,.6);
+  p.g.rotation.y=p.face;
+  const walk=sp>.01,sl=p.state==='sleep',eat=p.state==='eat',pet=p.pet>0;
+  p.legsP.forEach((l,i)=>l.rotation.x=walk?Math.sin(p.t*18+(i%2?0:Math.PI)+(i>1?Math.PI:0))*.6:0);
+  p.tail.rotation.z=Math.sin(p.t*(p.own||pet?16:9)*(pet?1.5:1))*(sl?.05:.6);p.tail.rotation.x=sl?1.2:-.3;
+  p.bodyG.position.y=sl?-.35:walk?Math.abs(Math.sin(p.t*18))*.08:0;
+  p.hd.rotation.x=eat?.6+Math.sin(p.t*14)*.12:sl?.25:pet?-.25:Math.sin(p.t*2)*.05;p.hd.rotation.z=pet?Math.sin(p.t*4)*.15:0;p.hd.position.y=sl?.95:1.25;
+  p.eyes.forEach(e=>e.scale.y=sl||pet?.015:(Math.sin(p.t*1.3+p.slot)>.985?.015:.09));
+  p.zz.sp.visible=p.own;p.zz.sp.position.y=sl?1.6+Math.sin(p.t*3)*.15:2.3;if(p.own)drawLabel(p)}
+
+const camPos=V(0,12,20);
+function loop(){updateLisa();walkers.forEach(updateWalker);puppies.forEach(updatePuppy);updateBall();
+  for(let i=floating.length-1;i>=0;i--){const h=floating[i];h.s.position.y+=.03;h.s.material.opacity=h.life/60;if(--h.life<=0){scene.remove(h.s);floating.splice(i,1)}}
+  const lp=lisa.g.position;camPos.lerp(V(lp.x,8.5,lp.z+12.5),.08);cam.position.copy(camPos);cam.lookAt(lp.x,1.6,lp.z);
+  sun.position.set(lp.x+15,30,lp.z+10);sun.target.position.set(lp.x,0,lp.z);
+  if(msgT>0&&--msgT===0)msgEl.classList.remove('on');
+  renderer.render(scene,cam);requestAnimationFrame(loop)}
+resize();loop();
+}}
+</script>
+</body>
+</html>
