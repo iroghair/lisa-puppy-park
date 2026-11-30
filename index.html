@@ -44,6 +44,18 @@ button:focus-visible{outline:4px solid var(--ink);outline-offset:2px}
 .names label{display:flex;align-items:center;gap:6px;font-weight:700}
 .names .dot{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid #0002}
 .empty{opacity:.75}
+.joy{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;background:#ffffff40;border:3px solid #ffffffb0;pointer-events:none;display:none;z-index:4}
+.joy.on{display:block}
+.knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#ff7eb6;box-shadow:0 3px 0 #d4508e}
+.fig.glitch canvas{animation:gl .45s steps(2) 1}
+@keyframes gl{0%{filter:hue-rotate(90deg) saturate(3);transform:translate(4px,-2px)}25%{filter:invert(1);transform:translate(-6px,3px)}50%{filter:hue-rotate(-120deg) contrast(2);transform:translate(3px,0) skewX(4deg)}75%{filter:none;transform:translate(-2px,-3px)}100%{filter:none;transform:none}}
+@media (prefers-reduced-motion:reduce){.fig.glitch canvas{animation:none}}
+.fsBtn{position:absolute;top:10px;right:10px;z-index:6;font-size:15px;min-height:44px;padding:4px 14px;background:#ffffffe8;color:#1f3b1f;box-shadow:0 3px 0 #0003}
+.fig.full{position:fixed;inset:0;z-index:50;aspect-ratio:auto;min-height:0;border-radius:0;box-shadow:none}
+.fig.full .btns{position:absolute;left:0;right:0;bottom:0;z-index:5;margin:0;justify-content:center;gap:8px;padding:8px 8px max(10px,env(safe-area-inset-bottom))}
+.fig.full .btns button{font-size:16px;min-height:52px;padding:4px 14px;opacity:.95}
+.fig.full .msg{top:64px}
+body.noscroll{overflow:hidden}
 .err{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:20px;color:#1f3b1f;font-weight:700}
 @media (prefers-reduced-motion:reduce){.msg{transition:none}}
 </style>
@@ -56,18 +68,20 @@ button:focus-visible{outline:4px solid var(--ink);outline-offset:2px}
     <div>Nog los in de wei: <b id="nWild">0</b></div>
   </div>
   <div class="fig" id="fig">
+    <button class="fsBtn" id="fsBtn">Groot scherm</button>
     <div class="msg" id="msg"></div>
+    <div class="joy" id="joy"><div class="knob" id="knob"></div></div>
     <div class="dlg" id="dlg"><form id="nameForm"><p id="dlgTxt">Je hebt een puppy gevangen! Hoe heet hij?</p><input id="nameIn" maxlength="14" autocomplete="off"><button class="pink" type="submit">Klaar!</button></form></div>
     <div class="err" id="err">Het spel kon niet laden. Probeer de pagina opnieuw te openen.</div>
   </div>
-  <div class="btns">
+  <div class="btns" id="btns">
     <button class="pink" id="throwBtn">Gooi de bal</button>
     <button id="feedBtn">Geef eten</button>
     <button class="pink" id="petBtn">Aaien</button>
     <button class="yel" id="courseBtn">Parcours!</button>
   </div>
   <div class="box"><h2>Jouw puppies</h2><div class="names" id="names"><span class="empty">Nog geen puppies. Ga ze zoeken in de wei!</span></div></div>
-  <div class="box">Lopen: pijltjes of WASD, of klik/tik in de wei. Loop tegen een puppy aan om hem te vangen en geef hem een naam. <b>Gooi de bal</b> (spatie): alle puppies rennen erachteraan. <b>Geef eten</b>: elke puppy eet zijn eigen bakje leeg. <b>Aaien</b> (E): aai de puppy die het dichtst bij je staat. <b>Parcours!</b>: loop naar de vlaggetjes, dan doen je puppies het parcours. Andere mensen in de wei aaien je puppies ook!</div>
+  <div class="box">Lopen: pijltjes of WASD, of sleep met je vinger (of muis) in de richting waar Lisa heen moet. Kort tikken: Lisa loopt naar die plek. Loop tegen een puppy aan om hem te vangen en geef hem een naam. <b>Gooi de bal</b> (spatie): alle puppies rennen erachteraan. <b>Geef eten</b>: elke puppy eet zijn eigen bakje leeg. <b>Aaien</b> (E): aai de puppy die het dichtst bij je staat. <b>Parcours!</b>: loop naar de vlaggetjes, dan doen je puppies het parcours. Andere mensen in de wei aaien je puppies ook!</div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -91,7 +105,7 @@ const mesh=(g,m,p,parent,shadow=true)=>{const o=new T.Mesh(g,m);if(p)o.position.
 const SPH=new T.SphereGeometry(1,20,14);
 
 // --- botsen: bomen (rondjes) en huisjes (blokken) ---
-const solids=[];
+const solids=[],treeList=[];
 function collide(o,rad){const p=o.position;solids.forEach(s=>{
   if(s.r){const dx=p.x-s.x,dz=p.z-s.z,d=Math.hypot(dx,dz),m=s.r+rad;if(d<m&&d>0){p.x=s.x+dx/d*m;p.z=s.z+dz/d*m}}
   else{const dx=p.x-s.x,dz=p.z-s.z,ox=s.hw+rad-Math.abs(dx),oz=s.hd+rad-Math.abs(dz);if(ox>0&&oz>0){if(ox<oz)p.x+=Math.sign(dx||1)*ox;else p.z+=Math.sign(dz||1)*oz}}})}
@@ -113,7 +127,7 @@ for(let s=-EDGE;s<=EDGE;s+=6)[[s,-EDGE],[s,EDGE],[-EDGE,s],[EDGE,s]].forEach(([x
 [[0,-EDGE,EDGE*2,0],[0,EDGE,EDGE*2,0],[-EDGE,0,EDGE*2,1],[EDGE,0,EDGE*2,1]].forEach(([x,z,l,r])=>[.6,1.2].forEach(y=>{const b=mesh(new T.BoxGeometry(l,.15,.12),wood,[x,y,z]);if(r)b.rotation.y=Math.PI/2}));
 const leafs=['#5cc46a','#7fd36f','#4fb45f'].map(M),trunk=M('#a5703f');
 for(let i=0;i<46;i++){const x=rnd(-EDGE+5,EDGE-5),z=rnd(-EDGE+5,EDGE-5);if(!free(x,z))continue;const s=rnd(.8,1.4);
-  const g=new T.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);solids.push({x,z,r:.6*s});
+  const g=new T.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);solids.push({x,z,r:.6*s});treeList.push({x,z});
   mesh(new T.CylinderGeometry(.35,.5,2.4,8),trunk,[0,1.2,0],g);
   [[0,3.4,0,1.8],[-1,2.9,.4,1.2],[1,3,-.3,1.3],[0,4.5,0,1.2]].forEach(([a,b,cc,r],k)=>{mesh(SPH,leafs[k%3],[a,b,cc],g).scale.setScalar(r)})}
 for(let i=0;i<40;i++){const x=rnd(-EDGE+3,EDGE-3),z=rnd(-EDGE+3,EDGE-3);if(!free(x,z))continue;const o=mesh(SPH,leafs[i%3],[x,.5,z]);o.scale.set(rnd(1,1.6),rnd(.7,1),rnd(1,1.6))}
@@ -132,13 +146,13 @@ const hut=new T.Group();hut.position.set(HOME.x,0,HOME.z-6);scene.add(hut);solid
 mesh(new T.BoxGeometry(4,2.6,3),M('#ffb3d1'),[0,1.3,0],hut);
 mesh(new T.ConeGeometry(3.4,1.8,4),M('#3fae4a'),[0,3.5,0],hut).rotation.y=Math.PI/4;
 mesh(new T.CylinderGeometry(.8,.8,.1,20),M('#7a3d58'),[0,.9,1.52],hut).rotation.x=Math.PI/2;
-function makeSlot(i){const x=HOME.x-7+i*2,g=new T.Group();g.position.set(x,0,HOME.z-1.5);scene.add(g);
+function makeSlot(i){const x=HOME.x-7+(i%8)*2,row=Math.floor(i/8)*5,g=new T.Group();g.position.set(x,0,HOME.z-1.5+row);scene.add(g);
   mesh(new T.TorusGeometry(.75,.28,10,20),M('#c98b4e'),[0,.3,0],g).rotation.x=Math.PI/2;
   mesh(new T.CylinderGeometry(.75,.75,.15,20),M(['#9ee6a6','#ffc2dc','#c8e6ff','#fff2a8'][i%4]),[0,.12,0],g);
-  const bowl=new T.Group();bowl.position.set(x,0,HOME.z+2.2);scene.add(bowl);
+  const bowl=new T.Group();bowl.position.set(x,0,HOME.z+2.2+row);scene.add(bowl);
   mesh(new T.CylinderGeometry(.5,.38,.3,16),M('#ff7eb6'),[0,.15,0],bowl);
   const food=mesh(new T.CylinderGeometry(.4,.4,.12,14),M('#8a5526'),[0,.28,0],bowl);food.visible=false;
-  return{bed:V(x,0,HOME.z-1.5),bowl:V(x,0,HOME.z+2.2),food,full:0}}
+  return{bed:V(x,0,HOME.z-1.5+row),bowl:V(x,0,HOME.z+2.2+row),food,full:0}}
 
 // --- parcours ---
 const HURD=[PX+2,PX+5,PX+24],POLES=[PX+8,PX+9.5,PX+11,PX+12.5,PX+14],TUN=PX+19;
@@ -180,7 +194,15 @@ function animPerson(P,moving,pet){if(moving)P.step+=.25;else P.step*=.85;const s
   P.legs[0].rotation.x=s*.6;P.legs[1].rotation.x=-s*.6;P.arms[0].rotation.x=-s*.5;P.arms[1].rotation.x=pet>0?-1.1+Math.sin(pet*.3)*.25:s*.5;
   P.g.position.y=Math.abs(Math.cos(P.step))*.06;P.head.rotation.x=pet>0?.35:0;P.g.rotation.y=P.face}
 const lisa=makePerson({hair:'#f3d77e',long:true,braid:true,shirt:'#4cc25a',pants:'#2f7d3a'});lisa.g.position.set(0,0,8);
-const L={tx:null,tz:null,pet:0};
+const L={tx:null,tz:null,pet:0,idle:0};
+const gum=new T.Mesh(SPH,new T.MeshLambertMaterial({color:'#ff8fc4',transparent:true,opacity:.85,emissive:'#5a1030'}));gum.visible=false;lisa.head.add(gum);
+const gumBits=[0,1,2,3,4,5].map(i=>{const b=new T.Mesh(SPH,M('#ff8fc4'));b.visible=false;b.scale.setScalar(.04);lisa.head.add(b);return b});
+function bubble(){const IDLE=240,ph=L.idle-IDLE;
+  if(ph<0){gum.visible=false;gumBits.forEach(b=>b.visible=false);return}
+  if(ph<40)lisa.face=turn(0,lisa.face);
+  const c=ph%320;gumBits.forEach(b=>b.visible=false);gum.visible=false;
+  if(c>=30&&c<200){const k=Math.min(1,(c-30)/150),r=.05+.33*k*k+(c>180?Math.sin(c)*.01:0);gum.visible=true;gum.scale.setScalar(r);gum.position.set(0,-.2,.47+r*.9)}
+  else if(c>=200&&c<218){const k=(c-200)/18;gumBits.forEach((b,i)=>{const a=i/6*Math.PI*2;b.visible=true;b.position.set(Math.cos(a)*(.1+.5*k),-.2+Math.sin(a)*(.1+.5*k),.8)})}}
 const walkers=[
   {hair:'#5a3b27',shirt:'#6fa8ff',pants:'#38507a',longPants:true,size:1.15,shoe:'#38507a'},
   {hair:'#8a4b2a',long:true,shirt:'#b98aff',pants:'#5b3f8f',size:1.1,skin:'#e8b48f'},
@@ -194,7 +216,7 @@ function heart(p){const s=new T.Sprite(heartMat.clone());s.position.set(p.x+rnd(
 
 // --- puppies ---
 const furs=[['#e8b27a','#a8683a'],['#fff3dc','#e3c08a'],['#ffffff','#4a4a4a'],['#8d6248','#5a3b27'],['#f6d39a','#ffffff'],['#d9d9d9','#8f8f8f']];
-const names=['Pluis','Koekje','Bobbie','Snoesje','Toffee','Moppie','Fleur','Bolletje'];
+const names=['Pluis','Koekje','Bobbie','Snoesje','Toffee','Moppie','Fleur','Bolletje','Snuffie','Kiki','Lotje','Muffin','Pip','Dotje','Bruno','Noppie','Luna','Daisy','Oreo','Pippa','Bambi','Sushi','Bobo','Sterretje','Hummel','Wolkje','Poekie','Saartje','Teddy','Mimi','Fluffy','Kaatje','Snickers','Bubbel','Popcorn','Truffel','Kruimel','Lolly'];
 function label(){const cv=document.createElement('canvas');cv.width=160;cv.height=48;const tex=new T.CanvasTexture(cv);const sp=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false,transparent:true}));sp.scale.set(3,.9,1);sp.renderOrder=5;return{cv,tex,sp}}
 function makePuppy(i){const [f1,f2]=furs[i%furs.length],a=M(f1),b=M(f2),g=new T.Group();scene.add(g);
   const bodyG=new T.Group();g.add(bodyG);
@@ -210,10 +232,11 @@ function makePuppy(i){const [f1,f2]=furs[i%furs.length],a=M(f1),b=M(f2),g=new T.
   [-1,1].forEach(s=>mesh(SPH,M('#ffb0c8'),[s*.3,-.08,.33],hd,false).scale.set(.07,.04,.03));
   [-1,1].forEach(s=>{const e=mesh(SPH,b,[s*.42,0,-.02],hd);e.scale.set(.14,.36,.22);e.rotation.z=s*.35});
   const collar=mesh(new T.TorusGeometry(.33,.06,8,18),M('#ff7eb6'),[0,-.32,.05],hd);collar.rotation.x=Math.PI/2;collar.visible=false;
+  let first=true;g.traverse(o=>{if(o.isMesh){if(!first)o.castShadow=false;first=false}});
   const zz=label();g.add(zz.sp);
   let x0,z0;do{x0=rnd(-EDGE+8,EDGE-8);z0=rnd(-EDGE+8,EDGE-8)}while(!free(x0,z0));g.position.set(x0,0,z0);
-  return{g,bodyG,hd,legsP,tail,eyes,collar,zz,fur:f1,name:names[i],own:false,state:'wild',slot:0,joy:100,energy:rnd(60,100),t:rnd(0,9),vx:0,vz:0,wait:0,face:0,timer:0,lastLbl:'',pet:0,petCool:0,wi:0,delay:0}}
-const puppies=names.map((_,i)=>makePuppy(i));
+  return{g,bodyG,hd,legsP,tail,eyes,collar,zz,fur:f1,name:names[i]||('Puppy '+(i+1)),own:false,state:'wild',slot:0,joy:100,energy:rnd(60,100),t:rnd(0,9),vx:0,vz:0,wait:0,face:0,timer:0,lastLbl:'',pet:0,petCool:0,wi:0,delay:0}}
+const puppies=names.slice(0,8).map((_,i)=>makePuppy(i));
 const own=()=>puppies.filter(p=>p.own);
 
 function drawLabel(p){const key=p.name+p.state+Math.round(p.joy/5);if(key===p.lastLbl)return;p.lastLbl=key;
@@ -246,7 +269,17 @@ const keys={};
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k===' ')throwBall();if(k==='e')pet()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const ray=new T.Raycaster(),mv=new T.Vector2();
-renderer.domElement.addEventListener('pointerdown',e=>{const r=renderer.domElement.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mv,cam);const h=ray.intersectObject(ground)[0];if(h){L.tx=h.point.x;L.tz=h.point.z}});
+// vinger (of muis) slepen = lopen in die richting, kort tikken = naar die plek lopen
+let drag=null;const joy=document.getElementById('joy'),knob=document.getElementById('knob');
+function walkTo(cx,cy){const r=renderer.domElement.getBoundingClientRect();mv.set((cx-r.left)/r.width*2-1,-(cy-r.top)/r.height*2+1);ray.setFromCamera(mv,cam);const h=ray.intersectObject(ground)[0];if(h){L.tx=h.point.x;L.tz=h.point.z}}
+const cvEl=renderer.domElement;
+cvEl.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY,vx:0,vz:0,f:0,moved:false};try{cvEl.setPointerCapture(e.pointerId)}catch(_){}
+  const r=fig.getBoundingClientRect();joy.style.left=(e.clientX-r.left)+'px';joy.style.top=(e.clientY-r.top)+'px'});
+cvEl.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y,d=Math.hypot(dx,dy);
+  if(d>14){drag.moved=true;L.tx=null;joy.classList.add('on')}if(!drag.moved)return;
+  drag.vx=dx/d;drag.vz=dy/d;drag.f=Math.min(1,d/55);const k=Math.min(d,45);knob.style.transform='translate('+(dx/d*k)+'px,'+(dy/d*k)+'px)'});
+const endDrag=e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.moved&&e.type==='pointerup')walkTo(drag.x,drag.y);drag=null;joy.classList.remove('on');knob.style.transform=''};
+cvEl.addEventListener('pointerup',endDrag);cvEl.addEventListener('pointercancel',endDrag);
 document.getElementById('throwBtn').onclick=throwBall;
 document.getElementById('petBtn').onclick=pet;
 document.getElementById('feedBtn').onclick=()=>{const o=own();if(!o.length){say('Vang eerst een puppy!');return}
@@ -270,10 +303,12 @@ function turn(ang,cur){let d=ang-cur;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.
 
 function updateLisa(){const lp=lisa.g.position;let kx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),kz=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
   const sp=.2,ox=lp.x,oz=lp.z;if(L.pet>0)L.pet--;
-  if(kx||kz){const d=Math.hypot(kx,kz);lp.x+=kx/d*sp;lp.z+=kz/d*sp;L.tx=null}
+  if(drag&&drag.moved&&drag.f>0){lp.x+=drag.vx*sp*drag.f;lp.z+=drag.vz*sp*drag.f}
+  else if(kx||kz){const d=Math.hypot(kx,kz);lp.x+=kx/d*sp;lp.z+=kz/d*sp;L.tx=null}
   else if(L.tx!==null&&step(lisa.g,L.tx,L.tz,sp))L.tx=null;
   lp.x=clampE(lp.x);lp.z=clampE(lp.z);collide(lisa.g,.5);
   const dx=lp.x-ox,dz=lp.z-oz,moved=Math.hypot(dx,dz);if(moved>.02)lisa.face=turn(Math.atan2(dx,dz),lisa.face);else if(L.tx!==null&&!(kx||kz))L.tx=null;
+  if(moved>.02||L.pet>0||(drag&&drag.moved))L.idle=0;else L.idle++;bubble();
   animPerson(lisa,moved>.02,L.pet)}
 
 function updateWalker(P){const pp=P.g.position,ox=pp.x,oz=pp.z;if(P.cool>0)P.cool--;
@@ -331,8 +366,30 @@ function updatePuppy(p){p.t+=.016;if(p.petCool>0)p.petCool--;let tx=null,tz=null
   p.eyes.forEach(e=>e.scale.y=sl||pet?.015:(Math.sin(p.t*1.3+p.slot)>.985?.015:.09));
   p.zz.sp.visible=p.own;p.zz.sp.position.y=sl?1.6+Math.sin(p.t*3)*.15:2.3;if(p.own)drawLabel(p)}
 
+// --- groot scherm (telefoon/tablet) ---
+const fsBtn=document.getElementById('fsBtn'),btns=document.getElementById('btns');
+function setFull(on){fig.classList.toggle('full',on);document.body.classList.toggle('noscroll',on);fsBtn.textContent=on?'Klein scherm':'Groot scherm';
+  if(on)fig.appendChild(btns);else fig.after(btns);setTimeout(resize,60)}
+fsBtn.onclick=()=>{const on=!fig.classList.contains('full');setFull(on);
+  try{if(on){const r=fig.requestFullscreen||fig.webkitRequestFullscreen;const pr=r&&r.call(fig);if(pr&&pr.catch)pr.catch(()=>{})}
+  else if(document.fullscreenElement||document.webkitFullscreenElement){const x=document.exitFullscreen||document.webkitExitFullscreen;const pr=x.call(document);if(pr&&pr.catch)pr.catch(()=>{})}}catch(e){}};
+const fsChange=()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)&&fig.classList.contains('full')&&fsWas)setFull(false);fsWas=!!(document.fullscreenElement||document.webkitFullscreenElement)};let fsWas=false;
+document.addEventListener('fullscreenchange',fsChange);document.addEventListener('webkitfullscreenchange',fsChange);
+
+// --- geheim: niemand weet welke boom het is ---
+const okTrees=treeList.filter(t=>Math.abs(t.x)<EDGE-12&&Math.abs(t.z)<EDGE-12),secret=okTrees[Math.floor(Math.random()*okTrees.length)]||treeList[0];
+let ringPrev=null,ringSum=0;
+function checkSecret(){if(!secret)return;const lp=lisa.g.position,dx=lp.x-secret.x,dz=lp.z-secret.z;
+  if(Math.hypot(dx,dz)>7){ringPrev=null;ringSum=0;return}
+  const a=Math.atan2(dz,dx);if(ringPrev!==null){let d=a-ringPrev;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;ringSum+=d}ringPrev=a;
+  if(Math.abs(ringSum)>=Math.PI*6){ringSum=0;glitch()}}
+function glitch(){fig.classList.remove('glitch');void fig.offsetWidth;fig.classList.add('glitch');setTimeout(()=>fig.classList.remove('glitch'),450);
+  for(let k=0;k<25;k++){const p=makePuppy(puppies.length),a=rnd(0,Math.PI*2),r=rnd(2.5,7);p.g.position.set(clampE(secret.x+Math.cos(a)*r),0,clampE(secret.z+Math.sin(a)*r));
+    p.vx=Math.cos(a)*.15;p.vz=Math.sin(a)*.15;p.wait=rnd(40,90);puppies.push(p)}
+  hud()}
+
 const camPos=V(0,12,20);
-function loop(){updateLisa();walkers.forEach(updateWalker);puppies.forEach(updatePuppy);updateBall();
+function loop(){updateLisa();checkSecret();walkers.forEach(updateWalker);puppies.forEach(updatePuppy);updateBall();
   for(let i=floating.length-1;i>=0;i--){const h=floating[i];h.s.position.y+=.03;h.s.material.opacity=h.life/60;if(--h.life<=0){scene.remove(h.s);floating.splice(i,1)}}
   const lp=lisa.g.position;camPos.lerp(V(lp.x,8.5,lp.z+12.5),.08);cam.position.copy(camPos);cam.lookAt(lp.x,1.6,lp.z);
   sun.position.set(lp.x+15,30,lp.z+10);sun.target.position.set(lp.x,0,lp.z);
